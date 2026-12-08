@@ -341,6 +341,19 @@
 <script type="application/json" id="graph-data">{
   "nodes": [
     {
+      "id": "2026-12-08-matrix-rebuilt-five-partials",
+      "date": "2026-12-08",
+      "title": "The published matrix is rebuilt from five partial runs made after the November data and stopping changes",
+      "category": "project-data",
+      "summary": "Three local and two Lightning partials fill all 546 cells at 100 origins; the 8-origin Lightning run and the pre-patience one are left out, and lowland_denmark loses its extended-history cells.",
+      "detail": "The matrix now comes from five partials only: `local_2026_11_26`, `local_2026_11_27` and `local_2026_12_04` (29 methods each, on a local machine) and `lightning_2026_11_26` and `lightning_2026_12_04` (the 9 neuralforecast methods, on Lightning's L4). Together they fill all 546 cells, 38 methods on 12 cases plus 90 extended-history cells, each at 100 origins; no older partial contributes. `lightning_2026_12_02` is left out because it ran 8 origins, and `lightning_2026_11` because it predates the pass-based patience of entry 110. The local and Lightning snapshots hold the same test targets and reference forecasts for every case and origin. The 17 extended-history cells of `discharge_lowland_denmark` are gone: since the re-curation of entry 107 its record has no history beyond the curated span. `sewerlevel_bellinge` `TimesNet+exo` (MASE 0.81, against 0.58 for `TimesNet`) is the one `+exo` cell much worse than its base and may need a check.",
+      "tags": [
+        "pilot-run",
+        "merge",
+        "results-matrix"
+      ]
+    },
+    {
       "id": "2026-11-26-wwtp-zero-mask",
       "date": "2026-11-26",
       "title": "Exact-zero WWTP influent readings are masked as meter dropouts; small negative flows stay",
@@ -1911,6 +1924,31 @@
     }
   ],
   "edges": [
+    {
+      "source": "2026-12-08-matrix-rebuilt-five-partials",
+      "target": "2026-11-25-dl-patience-in-passes",
+      "type": "follows-from"
+    },
+    {
+      "source": "2026-12-08-matrix-rebuilt-five-partials",
+      "target": "2026-11-26-nf-full-val-cut",
+      "type": "follows-from"
+    },
+    {
+      "source": "2026-12-08-matrix-rebuilt-five-partials",
+      "target": "2026-11-25-sensor-fault-mask",
+      "type": "follows-from"
+    },
+    {
+      "source": "2026-12-08-matrix-rebuilt-five-partials",
+      "target": "2026-11-26-wwtp-zero-mask",
+      "type": "follows-from"
+    },
+    {
+      "source": "2026-12-08-matrix-rebuilt-five-partials",
+      "target": "2026-11-18-test-length-rule",
+      "type": "relates-to"
+    },
     {
       "source": "2026-11-26-wwtp-zero-mask",
       "target": "2026-11-25-sensor-fault-mask",

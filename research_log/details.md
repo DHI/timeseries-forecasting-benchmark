@@ -1,4 +1,13 @@
 ---
+id: 114
+date: "2026-12-08"
+title: "The published matrix is rebuilt from five partial runs made after the November data and stopping changes"
+description: |
+  The matrix now comes from five partials only: `local_2026_11_26`, `local_2026_11_27` and `local_2026_12_04` (29 methods each, on a local machine) and `lightning_2026_11_26` and `lightning_2026_12_04` (the 9 neuralforecast methods, on Lightning's L4). Together they fill all 546 cells, 38 methods on 12 cases plus 90 extended-history cells, each at 100 origins; no older partial contributes. `lightning_2026_12_02` is left out because it ran 8 origins, and `lightning_2026_11` because it predates the pass-based patience of entry 110. The local and Lightning snapshots hold the same test targets and reference forecasts for every case and origin. The 17 extended-history cells of `discharge_lowland_denmark` are gone: since the re-curation of entry 107 its record has no history beyond the curated span. `sewerlevel_bellinge` `TimesNet+exo` (MASE 0.81, against 0.58 for `TimesNet`) is the one `+exo` cell much worse than its base and may need a check.
+commits:
+  - e7a2ee0: "Add the local pilot partials for all 12 cases"
+  - f5bc5dc: "Publish the matrix merged from the five late-2026 partials"
+---
 id: 113
 date: "2026-11-26"
 title: "Exact-zero WWTP influent readings are masked as meter dropouts; small negative flows stay"
