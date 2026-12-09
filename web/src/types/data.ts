@@ -18,11 +18,12 @@ export type ScoreRow = {
    * Absent or null for a cell scored before intervals existed or without snapshots. */
   ci_low?: number | null;
   ci_high?: number | null;
-  /** The case's best method on this metric, among the local fits of the methods with no
-   * exogenous inputs, and the 95% interval on (this cell - that method). */
-  best_method?: string | null;
-  diff_low?: number | null;
-  diff_high?: number | null;
+  /** Other cells of this case that this one cannot be told apart from on this metric: the
+   * 95% interval on their difference contains 0. A cell is named by its method, plus
+   * `|extended` for an extended-history fit (see `cellName`). */
+  tied_with?: string[] | null;
+  /** Other cells of this case forecast from other starts, which can't be compared. */
+  incomparable_with?: string[] | null;
 };
 
 export type ScorecardLevel = 'Low' | 'Medium' | 'High';

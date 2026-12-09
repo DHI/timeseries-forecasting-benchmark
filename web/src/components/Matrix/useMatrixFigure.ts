@@ -31,28 +31,47 @@ export type MatrixFigure = {
    * rows, so any one of them gives the same value. */
   trainingBreakdownOf: Map<string, TrainingTimeBreakdown>;
   /** `${case_id}|${method}` -> lines for the cell's hover tooltip: its 95% interval and
-   * whether it can be told apart from the case's best method. Empty while the
-   * training-time overlay is held, and for a cell with no interval. */
+   * how it compares with the best cell in the current view. Empty while the training-time
+   * overlay is held, and for a cell with no interval. */
   intervalLinesOf: Map<string, string[]>;
 };
 
-/** True when the cell's difference interval from the case's best method contains 0. */
-export function tiedWithBest(row: ScoreRow): boolean {
-  if (row.best_method == null || row.best_method === row.method) return false;
-  const { diff_low: lo, diff_high: hi } = row;
-  return (
-    lo != null && hi != null && Number.isFinite(lo) && Number.isFinite(hi) && lo <= 0 && hi >= 0
-  );
+/** How a cell is named in `tied_with` / `incomparable_with`. Mirrors `cell_name` in
+ * src/tsforecastbench/bench/eval/intervals.py. */
+export function cellName(row: ScoreRow): string {
+  return row.used_extended_history ? `${row.method}|extended` : row.method;
 }
 
-function intervalLines(row: ScoreRow, show: (v: number) => string): string[] {
+/** A cell's name as the tooltip shows it. */
+function cellLabel(row: ScoreRow): string {
+  return row.used_extended_history ? `${row.method}, extended history` : row.method;
+}
+
+export type Standing = 'best' | 'tied' | 'worse' | 'unknown';
+
+/** How `row` compares with `best`, the best cell in the current view. 'unknown' when the
+ * cell has no tie lists or was forecast from other starts than the best. */
+export function standingAgainst(row: ScoreRow, best: ScoreRow | undefined): Standing {
+  if (best === undefined) return 'unknown';
+  if (row === best) return 'best';
+  const name = cellName(best);
+  if (row.tied_with == null || row.incomparable_with?.includes(name)) return 'unknown';
+  return row.tied_with.includes(name) ? 'tied' : 'worse';
+}
+
+function intervalLines(
+  row: ScoreRow,
+  standing: Standing,
+  best: ScoreRow | undefined,
+  show: (v: number) => string,
+): string[] {
   const { ci_low: lo, ci_high: hi } = row;
   if (lo == null || hi == null || !Number.isFinite(lo) || !Number.isFinite(hi)) return [];
   const lines = [`95% interval: ${show(lo)} to ${show(hi)}`];
-  if (row.best_method === row.method) lines.push('Best on this case');
-  else if (tiedWithBest(row)) lines.push(`Cannot be told apart from ${row.best_method}`);
-  else if (row.best_method != null && Number.isFinite(row.diff_low ?? NaN))
-    lines.push(`Worse than ${row.best_method}`);
+  if (standing === 'best') lines.push('Best in this view');
+  else if (standing === 'tied')
+    lines.push(`Cannot be told apart from ${cellLabel(best!)} (best in this view)`);
+  else if (standing === 'worse') lines.push(`Worse than ${cellLabel(best!)} (best in this view)`);
   return lines;
 }
 
@@ -151,8 +170,8 @@ export function useMatrixFigure(
     const cfg = showTrainingTime ? TRAINING_TIME_CONFIG : metricConfig(metric);
     const fmt = d3format(cfg.format);
 
-    // The row each cell shows, kept in step with the swaps below, so its interval and
-    // its tie with the best describe the number on screen.
+    // The row each cell shows, kept in step with the swaps below, so its interval and its
+    // standing against the best describe the number on screen.
     const shownRowOf = new Map<string, ScoreRow>();
     for (const row of dfLocal) shownRowOf.set(`${row.case_id}|${row.method}`, row);
 
@@ -278,10 +297,21 @@ export function useMatrixFigure(
       ? new Map<string, string>()
       : rowBestMethods(rowOrder, colOrder, values, cfg.lowerIsBetter);
 
+    // The best cell of each row, as shown: the same cell that is bolded, so the ties and
+    // the tooltips compare against what is on screen (checkboxes and family filter included).
+    const bestShownOf = new Map<string, ScoreRow | undefined>();
+    for (const [caseId, method] of bestOfRow) {
+      bestShownOf.set(caseId, shownRowOf.get(`${caseId}|${method}`));
+    }
+
     const intervalLinesOf = new Map<string, string[]>();
+    const standingOf = new Map<string, Standing>();
     if (!showTrainingTime) {
       for (const [key, row] of shownRowOf) {
-        const lines = intervalLines(row, (v) => fmt(v * scale));
+        const best = bestShownOf.get(row.case_id);
+        const standing = standingAgainst(row, best);
+        standingOf.set(key, standing);
+        const lines = intervalLines(row, standing, best, (v) => fmt(v * scale));
         if (lines.length) intervalLinesOf.set(key, lines);
       }
     }
@@ -291,10 +321,9 @@ export function useMatrixFigure(
       const bestMethod = bestOfRow.get(caseId);
       colOrder.forEach((method, c) => {
         const isBest = method === bestMethod;
-        const shown = shownRowOf.get(`${caseId}|${method}`);
-        // "≈": the interval on this cell minus the case's best method contains 0.
-        const tie = !showTrainingTime && shown !== undefined && tiedWithBest(shown) ? '≈' : '';
-        const cellText = `${text[r]![c]}${tie}`;
+        // A cell that cannot be told apart from the best is bold too, at the normal size.
+        const isTied = standingOf.get(`${caseId}|${method}`) === 'tied';
+        const cellText = text[r]![c]!;
         const t =
           isGreyscale && colorZMax > colorZMin
             ? (colorZ[r]![c]! - colorZMin) / (colorZMax - colorZMin)
@@ -305,7 +334,7 @@ export function useMatrixFigure(
           y: caseId,
           xref: 'x',
           yref: 'y',
-          text: isBest ? `<b>${cellText}</b>` : cellText,
+          text: isBest || isTied ? `<b>${cellText}</b>` : cellText,
           showarrow: false,
           // Explicit black/light split (not `undefined`) so this stays keyed only to the
           // cell's own color, independent of layout.font.color (the page-theme label color).

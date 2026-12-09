@@ -47,8 +47,8 @@ function TrainingTimeBreakdownTooltip({
   );
 }
 
-/** The hovered cell's 95% interval and whether it can be told apart from the case's best
- * method, placed like the training-time breakdown above. */
+/** The hovered cell's 95% interval and how it compares with the best cell in the current
+ * view, placed like the training-time breakdown above. */
 function IntervalTooltip({ lines, left, top }: { lines: string[]; left: number; top: number }) {
   const style: CSSProperties = {
     position: 'absolute',
