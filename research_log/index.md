@@ -7,6 +7,7 @@ entry and its commits. See `schema.md` for the format both files follow.
 <!-- Add new entries below this line, newest first, matching details.md. -->
 
 ### 2026-12-09
+- 117 — XGBoost and t0-gamma join the matrix; iTransformer is marked as unable to take exogenous inputs
 - 116 — Matrix ties and tooltips compare each cell with the best cell on screen
 - 115 — Only the partial runs behind the published matrix are kept
 

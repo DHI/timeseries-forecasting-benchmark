@@ -1,6 +1,6 @@
-"""Windowed ML methods - Nixtla mlforecast with three sklearn-style estimators.
+"""Windowed ML methods - Nixtla mlforecast with sklearn-style estimators.
 
-LinearLags (Ridge), LightGBM and MLP share one lag + calendar feature pipeline; they
+LinearLags (Ridge), LightGBM, CatBoost, XGBoost and MLP share one lag + calendar feature pipeline; they
 differ only in the underlying regressor. Calendar/seasonal features (date parts plus a
 sin/cos encoding of the case's dominant period) are always included — deterministic and
 free for any future timestamp, unlike exogenous covariates. Each comes in two flavours:
@@ -354,6 +354,52 @@ class CatBoostForecaster(_WindowedMLBase):
         return CatBoostRegressor(verbose=False, allow_writing_files=False, random_seed=self.seed)
 
 
+class XGBoostForecaster(_WindowedMLBase):
+    """Gradient-boosted decision trees (XGBoost) over lag and calendar features."""
+
+    name = "XGBoost"
+    # Like LightGBM's, XGBoost's sampling defaults are off (subsample=1, colsample_*=1) and
+    # its default `hist` tree method builds the same trees on every run, so the seed does
+    # not move the forecast and one run per cell is enough.
+    library = "mlforecast + xgboost"
+    code_snippet = (
+        "from mlforecast import MLForecast\n"
+        "from xgboost import XGBRegressor\n\n"
+        "fcst = MLForecast(\n"
+        "    models=[XGBRegressor()],                       # XGBoost's own defaults\n"
+        "    freq=case.freq,\n"
+        "    lags=[1, 2, 4, 8, 16, 32, *case.seasonalities],\n"
+        '    date_features=["dayofweek", "month", ...],\n'
+        ")\n"
+        "fcst.fit(train_df, static_features=[])\n"
+        "# +exo: train_df also carries the covariate columns; mlforecast picks them up\n"
+        "#       automatically as dynamic features since they're not in static_features\n\n"
+        "y_hat = fcst.predict(h=horizon, new_df=new_df)   # new_df: this origin's history so far\n"
+        "# +exo: fcst.predict(h=horizon, new_df=new_df, X_df=future_exog) -- X_df supplies\n"
+        "#       each future timestamp's covariate values (a perfect-forecast proxy here,\n"
+        "#       not a real forecast of those covariates)"
+    )
+    # Bounded by the training target range for the same reason LightGBM is.
+    capabilities = _WindowedMLBase.capabilities.model_copy(update={"trend": False})
+    # Same recursive lag-feedback strategy as LightGBM, same leaf-bound stability.
+    forecast_strategy = ForecastStrategy.RECURSIVE
+    # Measured: about 2.4x LightGBM's time over the 12 cases, mostly a slower fit, but in the
+    # same band and growing linearly with series length like it.
+    scorecard = Scorecard(
+        history_requirements=Level.HIGH,
+        interpretability=Level.MEDIUM,
+        running_cost=RunningCost(level=Level.MEDIUM, growth=GrowthShape.LINEAR),
+        tuning_effort=Level.MEDIUM,
+    )
+
+    def _make_model(self):
+        from xgboost import XGBRegressor
+
+        # XGBoost's own defaults (n_estimators=100, learning_rate=0.3, max_depth=6), for the
+        # reason given on LightGBM's `_make_model`.
+        return XGBRegressor()
+
+
 class LinearLagsForecaster(_WindowedMLBase):
     """Ridge regression over lag and calendar features."""
 
@@ -504,4 +550,9 @@ class LinearLagsExoForecaster(LinearLagsForecaster):
 
 class CatBoostExoForecaster(CatBoostForecaster):
     name = "CatBoost+exo"
+    use_exogenous = True
+
+
+class XGBoostExoForecaster(XGBoostForecaster):
+    name = "XGBoost+exo"
     use_exogenous = True

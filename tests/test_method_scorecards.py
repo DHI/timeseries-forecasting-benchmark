@@ -119,6 +119,7 @@ def test_forecast_strategy_classifications():
     expected = {
         "LightGBM": "Recursive",
         "CatBoost": "Recursive",
+        "XGBoost": "Recursive",
         "LinearLags": "Recursive",
         "AutoARIMA": "Recursive",
         "AutoETS": "Recursive",
@@ -173,6 +174,15 @@ def test_methods_that_consume_covariates_declare_the_capability():
     for name, meta in _method_registry().items():
         if meta["uses_exogenous"]:
             assert meta["capabilities"]["exogenous"] is True, name
+
+
+def test_covariate_capable_methods_have_an_exo_column():
+    """A method that declares `exogenous` gets a `+exo` sibling, or the matrix never shows
+    it with covariates and its method card overstates what the benchmark ran."""
+    registry = _method_registry()
+    for name, meta in registry.items():
+        if meta["capabilities"]["exogenous"] and not meta["uses_exogenous"]:
+            assert f"{name}+exo" in registry, name
 
 
 def _measured_running_costs() -> dict[str, tuple[Level, GrowthShape]]:

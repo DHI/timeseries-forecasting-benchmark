@@ -21,15 +21,16 @@ and its snapshots alike, so a dropped method's forecast lines never outlive its 
 case whose data changed: a newer file's rows for it then stand alone, and a cell missing
 from the newer file shows as missing rather than as an older file's stale score.
 
-The five partials that make up the published matrix as of 2026-12-08 (research log entry
-114). No cell appears in more than one, so their order does not matter:
+The six partials that make up the published matrix as of 2026-12-09 (research log entries
+114 and 117). No cell appears in more than one, so their order does not matter:
 
     uv run python scripts/merge_pilot_results.py \\
         docs/results/partial/pilot_metrics_local_2026_11_26.parquet \\
         docs/results/partial/pilot_metrics_local_2026_11_27.parquet \\
         docs/results/partial/pilot_metrics_local_2026_12_04.parquet \\
         docs/results/partial/pilot_metrics_lightning_2026_11_26.parquet \\
-        docs/results/partial/pilot_metrics_lightning_2026_12_04.parquet
+        docs/results/partial/pilot_metrics_lightning_2026_12_04.parquet \\
+        docs/results/partial/pilot_metrics_local_2026_12_09.parquet
 
 `docs/results/partial/` keeps only the partials the published matrix is merged from (entry
 115). `results/pilot_snapshots.parquet` is gitignored, so these files are the only committed

@@ -1,4 +1,19 @@
 ---
+id: 117
+date: "2026-12-09"
+title: "XGBoost and t0-gamma join the matrix; iTransformer is marked as unable to take exogenous inputs"
+description: |
+  The matrix gains four columns from one local run at 100 origins (`local_2026_12_09`), bringing it to 42 methods and 604 cells: `XGBoost` and `XGBoost+exo` (mlforecast, library defaults, with extended history on the same 5 cases as LightGBM) and `T0-gamma` and `T0-gamma+exo` (The Forecasting Company's 256M-parameter model, run on CPU with `predict()` defaults and up to 8,192 points of context). XGBoost is less accurate than LightGBM on 9 of 12 cases (median MASE 0.72 against 0.69) at about 2.4 times the time. T0-gamma matches Chronos-2 at similar cost, and `T0-gamma+exo` has the best average rank of any column (median MASE 0.49, tied with `Chronos-2+exo`). tfc-t0 needs huggingface-hub 1.x, so the `fm` extra moves to transformers 5.13, the newest that imports on the torch 2.4 uni2ts pins; Chronos, TimesFM and Moirai forecasts are identical under it. `iTransformer` now declares no exogenous support, since neuralforecast's iTransformer takes none, and a test requires every method that declares it to have a `+exo` column. The cell tooltip now shows only the 95% interval; bold already marks the best and tied cells (entry 116).
+commits:
+  - 7fd4884: "Mark iTransformer as unable to take exogenous inputs"
+  - 78d569a: "Add xgboost and tfc-t0; move the fm extra to transformers 5.13"
+  - 5730a84: "Add XGBoost and XGBoost+exo to the windowed ML methods"
+  - d906702: "Add T0-gamma and T0-gamma+exo to the foundation models"
+  - c409a74: "Show only the 95% interval in the matrix cell tooltip"
+  - 3442208: "Say the cell tooltip shows only the interval in the app instructions"
+  - e03e128: "Set XGBoost and T0-gamma running cost from the measured run"
+  - 7753bfe: "Merge the XGBoost and T0-gamma run into the matrix and re-export the app data"
+---
 id: 116
 date: "2026-12-09"
 title: "Matrix ties and tooltips compare each cell with the best cell on screen"

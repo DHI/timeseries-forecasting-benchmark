@@ -21,6 +21,8 @@ from tsforecastbench.bench.methods.fm import (
     ChronosForecaster,
     Moirai2ExoForecaster,
     Moirai2Forecaster,
+    T0GammaExoForecaster,
+    T0GammaForecaster,
     TimesFMExoForecaster,
     TimesFMForecaster,
 )
@@ -33,6 +35,8 @@ from tsforecastbench.bench.methods.ml import (
     LinearLagsForecaster,
     MLPExoForecaster,
     MLPForecaster,
+    XGBoostExoForecaster,
+    XGBoostForecaster,
 )
 from tsforecastbench.bench.methods.naive import (
     Climatology,
@@ -85,6 +89,8 @@ __all__ = [
     "PatchTSTForecaster",
     "Persistence",
     "SeasonalNaive",
+    "T0GammaExoForecaster",
+    "T0GammaForecaster",
     "TBATSForecaster",
     "TFTExoForecaster",
     "TFTForecaster",
@@ -93,6 +99,8 @@ __all__ = [
     "TimesFMForecaster",
     "TimesNetExoForecaster",
     "TimesNetForecaster",
+    "XGBoostExoForecaster",
+    "XGBoostForecaster",
     "ensemble_baselines",
     "ensemble_baselines_theta",
 ]

@@ -18,6 +18,7 @@ dependencies = [
     "mlforecast>=0.13",
     "lightgbm>=4.3",
     "catboost>=1.2",
+    "xgboost>=2.0",
     "scikit-learn>=1.4",
     # Arrives transitively with scikit-learn, but methods/ml.py imports it directly to cap
     # BLAS threads around the MLP fit, so it is declared here in its own right.
@@ -42,7 +43,12 @@ fm = [
     "chronos-forecasting>=2.2",  # Chronos-Bolt (predict_quantiles) + Chronos-2 (predict_df)
     "timesfm[torch]>=2.0",       # TimesFM 2.5 (google/timesfm-2.5-200m-pytorch)
     "uni2ts>=1.2",               # Moirai-2.0 (Salesforce/moirai-2.0-R-small) via gluonts
-    "transformers<5",            # 5.x needs torch>=2.5; uni2ts pins torch<2.5
+    "tfc-t0[torch]>=0.6.1",      # t0-gamma (theforecastingcompany/t0-gamma); needs huggingface-hub>=1
+    # tfc-t0 needs huggingface-hub>=1, which transformers 4.x forbids, and uni2ts holds torch
+    # at 2.4. 5.13 is the newest transformers that imports on torch 2.4: 5.14 imports
+    # DTensor (torch>=2.5) despite declaring torch>=2.4. Chronos, TimesFM and Moirai give
+    # forecasts identical to transformers 4.57.6 under it.
+    "transformers>=5.13,<5.14",
 ]
 ms = ["modelskill>=1.0"]
 data = ["requests>=2.31", "xarray>=2024.1", "netcdf4>=1.6", "utide>=0.3", "cdsapi>=0.7", "copernicusmarine>=1.3", "openpyxl>=3.1"]

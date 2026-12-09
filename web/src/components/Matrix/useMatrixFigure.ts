@@ -30,9 +30,8 @@ export type MatrixFigure = {
    * row — fit_seconds/predict_seconds are duplicated identically across a row's metric
    * rows, so any one of them gives the same value. */
   trainingBreakdownOf: Map<string, TrainingTimeBreakdown>;
-  /** `${case_id}|${method}` -> lines for the cell's hover tooltip: its 95% interval and
-   * how it compares with the best cell in the current view. Empty while the training-time
-   * overlay is held, and for a cell with no interval. */
+  /** `${case_id}|${method}` -> lines for the cell's hover tooltip: its 95% interval. Empty
+   * while the training-time overlay is held, and for a cell with no interval. */
   intervalLinesOf: Map<string, string[]>;
 };
 
@@ -40,11 +39,6 @@ export type MatrixFigure = {
  * src/tsforecastbench/bench/eval/intervals.py. */
 export function cellName(row: ScoreRow): string {
   return row.used_extended_history ? `${row.method}|extended` : row.method;
-}
-
-/** A cell's name as the tooltip shows it. */
-function cellLabel(row: ScoreRow): string {
-  return row.used_extended_history ? `${row.method}, extended history` : row.method;
 }
 
 export type Standing = 'best' | 'tied' | 'worse' | 'unknown';
@@ -59,20 +53,10 @@ export function standingAgainst(row: ScoreRow, best: ScoreRow | undefined): Stan
   return row.tied_with.includes(name) ? 'tied' : 'worse';
 }
 
-function intervalLines(
-  row: ScoreRow,
-  standing: Standing,
-  best: ScoreRow | undefined,
-  show: (v: number) => string,
-): string[] {
+function intervalLines(row: ScoreRow, show: (v: number) => string): string[] {
   const { ci_low: lo, ci_high: hi } = row;
   if (lo == null || hi == null || !Number.isFinite(lo) || !Number.isFinite(hi)) return [];
-  const lines = [`95% interval: ${show(lo)} to ${show(hi)}`];
-  if (standing === 'best') lines.push('Best in this view');
-  else if (standing === 'tied')
-    lines.push(`Cannot be told apart from ${cellLabel(best!)} (best in this view)`);
-  else if (standing === 'worse') lines.push(`Worse than ${cellLabel(best!)} (best in this view)`);
-  return lines;
+  return [`95% interval: ${show(lo)} to ${show(hi)}`];
 }
 
 /** Round-number seconds ticks (0, 1, 10, 100, ...) up to the first one at or past
@@ -297,8 +281,8 @@ export function useMatrixFigure(
       ? new Map<string, string>()
       : rowBestMethods(rowOrder, colOrder, values, cfg.lowerIsBetter);
 
-    // The best cell of each row, as shown: the same cell that is bolded, so the ties and
-    // the tooltips compare against what is on screen (checkboxes and family filter included).
+    // The best cell of each row, as shown: the same cell that is bolded, so tied cells
+    // are judged against what is on screen (checkboxes and family filter included).
     const bestShownOf = new Map<string, ScoreRow | undefined>();
     for (const [caseId, method] of bestOfRow) {
       bestShownOf.set(caseId, shownRowOf.get(`${caseId}|${method}`));
@@ -309,9 +293,8 @@ export function useMatrixFigure(
     if (!showTrainingTime) {
       for (const [key, row] of shownRowOf) {
         const best = bestShownOf.get(row.case_id);
-        const standing = standingAgainst(row, best);
-        standingOf.set(key, standing);
-        const lines = intervalLines(row, standing, best, (v) => fmt(v * scale));
+        standingOf.set(key, standingAgainst(row, best));
+        const lines = intervalLines(row, (v) => fmt(v * scale));
         if (lines.length) intervalLinesOf.set(key, lines);
       }
     }

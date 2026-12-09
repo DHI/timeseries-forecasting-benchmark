@@ -524,19 +524,13 @@ describe('useMatrixFigure — intervals and ties with the best in view', () => {
     expect([other.text, other.font?.size]).toEqual(['2.00', 10]);
   });
 
-  it('gives each cell its interval and its standing against the best in view', () => {
+  it('shows only the interval in each cell tooltip', () => {
     const { result } = renderHook(() =>
       useMatrixFigure(rows, 'MAE', EMPTY_SELECTION, false, false, false),
     );
     const lines = result.current!.intervalLinesOf;
-    expect(lines.get('case_a|LightGBM')).toEqual([
-      '95% interval: 0.90 to 1.10',
-      'Best in this view',
-    ]);
-    expect(lines.get('case_a|CatBoost')?.[1]).toBe(
-      'Cannot be told apart from LightGBM (best in this view)',
-    );
-    expect(lines.get('case_a|MLP')?.[1]).toBe('Worse than LightGBM (best in this view)');
+    expect(lines.get('case_a|LightGBM')).toEqual(['95% interval: 0.90 to 1.10']);
+    expect(lines.get('case_a|CatBoost')).toEqual(['95% interval: 0.90 to 1.20']);
   });
 
   it('takes the best among the visible methods when a family filter hides the overall best', () => {
@@ -544,10 +538,8 @@ describe('useMatrixFigure — intervals and ties with the best in view', () => {
     const { result } = renderHook(() =>
       useMatrixFigure(visible, 'MAE', EMPTY_SELECTION, false, false, false),
     );
-    expect(result.current!.intervalLinesOf.get('case_a|CatBoost')?.[1]).toBe('Best in this view');
-    expect(result.current!.intervalLinesOf.get('case_a|MLP')?.[1]).toBe(
-      'Worse than CatBoost (best in this view)',
-    );
+    expect(annotationOf(result.current, 'CatBoost').font?.size).toBe(13);
+    expect(annotationOf(result.current, 'MLP').text).toBe('2.00');
   });
 
   it('compares with the swapped-in +exo cell when it is the best on screen', () => {
@@ -581,13 +573,10 @@ describe('useMatrixFigure — intervals and ties with the best in view', () => {
     const { result } = renderHook(() =>
       useMatrixFigure(exoRows, 'MAE', EMPTY_SELECTION, false, true, false),
     );
-    expect(result.current!.intervalLinesOf.get('case_a|CatBoost')?.[1]).toBe(
-      'Cannot be told apart from LightGBM+exo (best in this view)',
-    );
     expect(annotationOf(result.current, 'CatBoost').text).toBe('<b>0.55</b>');
   });
 
-  it('compares with the swapped-in extended cell and names it as extended', () => {
+  it('compares with the swapped-in extended cell', () => {
     const extRows = [
       row({ method: 'LightGBM', value: 1.0, ci_low: 0.9, ci_high: 1.1, tied_with: [] }),
       row({
@@ -605,12 +594,8 @@ describe('useMatrixFigure — intervals and ties with the best in view', () => {
     );
     expect(result.current!.intervalLinesOf.get('case_a|LightGBM')).toEqual([
       '95% interval: 0.40 to 0.60',
-      'Best in this view',
     ]);
     // Tied with the local LightGBM fit, but the extended one is on screen.
-    expect(result.current!.intervalLinesOf.get('case_a|CatBoost')?.[1]).toBe(
-      'Worse than LightGBM, extended history (best in this view)',
-    );
     expect(annotationOf(result.current, 'CatBoost').text).toBe('0.90');
   });
 
@@ -629,9 +614,7 @@ describe('useMatrixFigure — intervals and ties with the best in view', () => {
     const { result } = renderHook(() =>
       useMatrixFigure(partial, 'MAE', EMPTY_SELECTION, false, false, false),
     );
-    expect(result.current!.intervalLinesOf.get('case_a|CatBoost')).toEqual([
-      '95% interval: 0.90 to 1.20',
-    ]);
+    expect(String(annotationOf(result.current, 'CatBoost').text)).not.toContain('<b>');
   });
 
   it('drops the tie bolding and tooltips while the training-time overlay is held', () => {
