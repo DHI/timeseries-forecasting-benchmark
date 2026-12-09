@@ -341,6 +341,19 @@
 <script type="application/json" id="graph-data">{
   "nodes": [
     {
+      "id": "2026-12-09-keep-only-published-partials",
+      "date": "2026-12-09",
+      "title": "Only the partial runs behind the published matrix are kept",
+      "category": "app-tooling",
+      "summary": "docs/results/partial/ keeps only the five merge inputs of the published matrix; 14 older runs are deleted and stay in git history.",
+      "detail": "`docs/results/partial/` now holds only the five partials the published matrix is merged from (entry 114); the other 14 runs, 28 files and about 18 MB, are deleted. `results/pilot_snapshots.parquet` is gitignored, so those five are the only committed copy of the published snapshots, and `merge_pilot_results.py` needs them to rebuild the matrix and its bootstrap intervals. When a later merge replaces an input, the old file is deleted in the same change. Deleted partials, including the ones older entries name, stay recoverable with `git show <sha>:<path>`.",
+      "tags": [
+        "pilot-run",
+        "results-matrix",
+        "repo-hygiene"
+      ]
+    },
+    {
       "id": "2026-12-08-matrix-rebuilt-five-partials",
       "date": "2026-12-08",
       "title": "The published matrix is rebuilt from five partial runs made after the November data and stopping changes",
@@ -1924,6 +1937,11 @@
     }
   ],
   "edges": [
+    {
+      "source": "2026-12-09-keep-only-published-partials",
+      "target": "2026-12-08-matrix-rebuilt-five-partials",
+      "type": "follows-from"
+    },
     {
       "source": "2026-12-08-matrix-rebuilt-five-partials",
       "target": "2026-11-25-dl-patience-in-passes",

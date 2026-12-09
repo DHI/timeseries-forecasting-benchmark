@@ -1,4 +1,13 @@
 ---
+id: 115
+date: "2026-12-09"
+title: "Only the partial runs behind the published matrix are kept"
+description: |
+  `docs/results/partial/` now holds only the five partials the published matrix is merged from (entry 114); the other 14 runs, 28 files and about 18 MB, are deleted. `results/pilot_snapshots.parquet` is gitignored, so those five are the only committed copy of the published snapshots, and `merge_pilot_results.py` needs them to rebuild the matrix and its bootstrap intervals. When a later merge replaces an input, the old file is deleted in the same change. Deleted partials, including the ones older entries name, stay recoverable with `git show <sha>:<path>`.
+commits:
+  - c299c9a: "Delete the pilot partials the published matrix no longer uses"
+  - 061a383: "List the current five partials in the merge script docstring"
+---
 id: 114
 date: "2026-12-08"
 title: "The published matrix is rebuilt from five partial runs made after the November data and stopping changes"

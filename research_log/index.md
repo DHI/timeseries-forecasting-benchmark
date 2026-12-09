@@ -6,6 +6,9 @@ entry and its commits. See `schema.md` for the format both files follow.
 
 <!-- Add new entries below this line, newest first, matching details.md. -->
 
+### 2026-12-09
+- 115 — Only the partial runs behind the published matrix are kept
+
 ### 2026-12-08
 - 114 — The published matrix is rebuilt from five partial runs made after the November data and stopping changes
 
