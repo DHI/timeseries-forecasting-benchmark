@@ -119,6 +119,7 @@ def test_forecast_strategy_classifications():
     expected = {
         "LightGBM": "Recursive",
         "CatBoost": "Recursive",
+        "XGBoost": "Recursive",
         "LinearLags": "Recursive",
         "AutoARIMA": "Recursive",
         "AutoETS": "Recursive",

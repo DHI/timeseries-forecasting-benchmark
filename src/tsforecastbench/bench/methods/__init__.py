@@ -33,6 +33,8 @@ from tsforecastbench.bench.methods.ml import (
     LinearLagsForecaster,
     MLPExoForecaster,
     MLPForecaster,
+    XGBoostExoForecaster,
+    XGBoostForecaster,
 )
 from tsforecastbench.bench.methods.naive import (
     Climatology,
@@ -93,6 +95,8 @@ __all__ = [
     "TimesFMForecaster",
     "TimesNetExoForecaster",
     "TimesNetForecaster",
+    "XGBoostExoForecaster",
+    "XGBoostForecaster",
     "ensemble_baselines",
     "ensemble_baselines_theta",
 ]

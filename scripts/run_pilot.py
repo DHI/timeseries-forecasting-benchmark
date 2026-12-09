@@ -51,6 +51,8 @@ from tsforecastbench.bench.methods import (
     SeasonalNaive,
     TBATSForecaster,
     ThetaForecaster,
+    XGBoostExoForecaster,
+    XGBoostForecaster,
     ensemble_baselines,
     ensemble_baselines_theta,
 )
@@ -83,11 +85,13 @@ def build_methods():
         LinearLagsForecaster(),
         LightGBMForecaster(),
         CatBoostForecaster(),
+        XGBoostForecaster(),
         MLPForecaster(),
         DLinearForecaster(),
         LinearLagsExoForecaster(),
         LightGBMExoForecaster(),
         CatBoostExoForecaster(),
+        XGBoostExoForecaster(),
         MLPExoForecaster(),
         DLinearExoForecaster(),
     ]

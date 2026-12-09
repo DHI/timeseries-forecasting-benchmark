@@ -28,6 +28,8 @@ from tsforecastbench.bench.methods import (  # noqa: E402
     MLPForecaster,
     Persistence,
     SeasonalNaive,
+    XGBoostExoForecaster,
+    XGBoostForecaster,
     ensemble_baselines,
     ensemble_baselines_theta,
 )
@@ -187,6 +189,27 @@ def test_catboost_forecast_moves_with_the_seed():
     assert not np.array_equal(forecast(0), forecast(1)), "different seeds must differ"
 
 
+def test_xgboost_runs_on_one_case():
+    res = run_case(get_case("waves_oregon"), [XGBoostForecaster()], prefer_synth=True)
+    assert (res["status"] == "ok").all()
+
+
+def test_xgboost_forecast_ignores_the_seed():
+    """Why XGBoost is not `is_stochastic`: with its default sampling off, two seeds give the
+    same forecast. If a future XGBoost release turns sampling on by default, this fails and
+    the flag should go on, as it did for CatBoost."""
+    case = get_case("waves_oregon")
+    train = case.split_frame(case.synth())["train"]
+
+    def forecast(seed: int) -> np.ndarray:
+        m = XGBoostForecaster()
+        m.seed = seed
+        m.fit(case, train, NO_VAL)
+        return m.predict(case, train, 12)["y_hat"].to_numpy()
+
+    assert np.array_equal(forecast(0), forecast(1))
+
+
 def test_mlp_runs_on_one_case():
     res = run_case(get_case("waves_oregon"), [MLPForecaster()], prefer_synth=True)
     assert (res["status"] == "ok").all()
@@ -294,6 +317,7 @@ def test_exogenous_methods_run(cid):
         LinearLagsExoForecaster(),
         LightGBMExoForecaster(),
         CatBoostExoForecaster(),
+        XGBoostExoForecaster(),
         MLPExoForecaster(),
         DLinearExoForecaster(),
     ]
