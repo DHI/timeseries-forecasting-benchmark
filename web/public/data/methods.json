@@ -265,13 +265,13 @@
     "uses_exogenous": false,
     "library": "neuralforecast + pytorch_lightning",
     "compute_profile": "Uses a GPU automatically if one is available (accelerator='auto'), otherwise falls back to CPU; a heavier training loop (full pytorch_lightning trainer overhead, run until held-out loss stops improving rather than for a fixed number of steps) than the custom torch models in torchdl.py. It then trains a fresh model for that many steps on train and val together, so each cell pays for two fits. Only available on Linux with Python <3.13 (the `nf` extra), since neuralforecast depends on `ray`.",
-    "limitations": "The univariate variant ignores exogenous inputs. The +exo variant feeds the case's covariates through neuralforecast's `futr_exog_list`, which hands the model those columns over the lookback window as well as the horizon -- so unlike this benchmark's other +exo columns, which see a covariate only at the step being predicted, these two also see its recent history. The library offers no horizon-only mode, so that is a property of the covariate mechanism rather than a choice; the three foundation-model +exo columns deviate the same way for the same reason. Trains a fresh model per case with no hyperparameter tuning, using the same architecture defaults regardless of the series' scale or frequency. On an extended-history fit, where the record is a panel of gap-separated segments, neuralforecast can only hold out an equal-length tail from every segment, so a segment too short to give up the case's full validation split and still train is left out of the fit. Architecturally multivariate but fixed to a single series here (n_series=1), so unlike its siblings it can't pool the extra segments of an extended-history fit -- and that same pin leaves it without a covariate slot, which is why it is the one architecture in this module with no +exo column.",
+    "limitations": "Trains a fresh model per case with no hyperparameter tuning, using the same architecture defaults regardless of the series' scale or frequency. On an extended-history fit, where the record is a panel of gap-separated segments, neuralforecast can only hold out an equal-length tail from every segment, so a segment too short to give up the case's full validation split and still train is left out of the fit. Architecturally multivariate but fixed to a single series here (n_series=1), so unlike its siblings it can't pool the extra segments of an extended-history fit. neuralforecast's iTransformer accepts no exogenous inputs, so it is the one architecture in this module with no +exo column.",
     "code_snippet": "from neuralforecast import NeuralForecast\nfrom neuralforecast.losses.pytorch import MSE\nfrom neuralforecast.models import iTransformer\n\n# patience: two passes over the training windows, in 50-step checks, at least 5\nmodel = iTransformer(h=horizon, input_size=lookback, n_series=1,\n                     loss=MSE(), valid_loss=MSE(), early_stop_patience_steps=patience)\nnf = NeuralForecast(models=[model], freq=case.freq)\nnf.fit(train_df, val_size=val_size)  # train_df: unique_id, ds, y\n# then a fresh model, max_steps=best_step, fit on train + val with val_size=0\ny_hat = nf.predict()[\"iTransformer\"]",
     "capabilities": {
       "trend": true,
       "seasonality": true,
       "multiple_seasonality": true,
-      "exogenous": true,
+      "exogenous": false,
       "gaps": false
     },
     "scorecard": {
@@ -727,6 +727,58 @@
     },
     "forecast_strategy": "N/A"
   },
+  "T0-gamma+exo": {
+    "family": "fm",
+    "description": "Zero-shot t0-gamma point forecast (predictive median).",
+    "uses_exogenous": true,
+    "library": "tfc-t0 (The Forecasting Company t0-gamma) + torch",
+    "compute_profile": "CPU-capable (256M params); zero-shot, so there's no per-case training \u2014 one forward pass per prediction. The pretrained model is loaded once and cached across every case and origin.",
+    "limitations": "Zero-shot: never learns anything case-specific, only what it picked up from pretraining on other series. Univariate by default \u2014 the +exo variant feeds the case's declared covariates to `predict` as `future_covariates` over the context and horizon, using a perfect-forecast proxy (not a real forecast of those covariates) for the future values. Conditions on the case's pre-test history, capped at 8192 points: the checkpoint publishes no trained context length, and this is the one its authors use in their own evaluation. Runs on `predict`'s defaults, so the four optional inference adjustments the authors recommend (symmetric averaging, clipping at zero, snapping to integers, trimming leading gaps) are off.",
+    "code_snippet": "from t0 import T0Forecaster\n\nmodel = T0Forecaster.from_pretrained(\"theforecastingcompany/t0-gamma\").eval()\nout = model.predict(\n    context[None, :],                # [1, T]: last 8192 observed values\n    horizon=horizon,\n    quantile_levels=[0.1, 0.5, 0.9],\n    # +exo: future_covariates=covs,  # [1, F, T + horizon]\n    #       drop_constant_covariates=False,\n)\ny_hat = out.median[0]",
+    "capabilities": {
+      "trend": true,
+      "seasonality": true,
+      "multiple_seasonality": true,
+      "exogenous": true,
+      "gaps": false
+    },
+    "scorecard": {
+      "history_requirements": "Low",
+      "interpretability": "Low",
+      "running_cost": {
+        "level": "High",
+        "growth": "linear"
+      },
+      "tuning_effort": "Low"
+    },
+    "forecast_strategy": "Direct"
+  },
+  "T0-gamma": {
+    "family": "fm",
+    "description": "Zero-shot t0-gamma point forecast (predictive median).",
+    "uses_exogenous": false,
+    "library": "tfc-t0 (The Forecasting Company t0-gamma) + torch",
+    "compute_profile": "CPU-capable (256M params); zero-shot, so there's no per-case training \u2014 one forward pass per prediction. The pretrained model is loaded once and cached across every case and origin.",
+    "limitations": "Zero-shot: never learns anything case-specific, only what it picked up from pretraining on other series. Univariate by default \u2014 the +exo variant feeds the case's declared covariates to `predict` as `future_covariates` over the context and horizon, using a perfect-forecast proxy (not a real forecast of those covariates) for the future values. Conditions on the case's pre-test history, capped at 8192 points: the checkpoint publishes no trained context length, and this is the one its authors use in their own evaluation. Runs on `predict`'s defaults, so the four optional inference adjustments the authors recommend (symmetric averaging, clipping at zero, snapping to integers, trimming leading gaps) are off.",
+    "code_snippet": "from t0 import T0Forecaster\n\nmodel = T0Forecaster.from_pretrained(\"theforecastingcompany/t0-gamma\").eval()\nout = model.predict(\n    context[None, :],                # [1, T]: last 8192 observed values\n    horizon=horizon,\n    quantile_levels=[0.1, 0.5, 0.9],\n    # +exo: future_covariates=covs,  # [1, F, T + horizon]\n    #       drop_constant_covariates=False,\n)\ny_hat = out.median[0]",
+    "capabilities": {
+      "trend": true,
+      "seasonality": true,
+      "multiple_seasonality": true,
+      "exogenous": true,
+      "gaps": false
+    },
+    "scorecard": {
+      "history_requirements": "Low",
+      "interpretability": "Low",
+      "running_cost": {
+        "level": "High",
+        "growth": "linear"
+      },
+      "tuning_effort": "Low"
+    },
+    "forecast_strategy": "Direct"
+  },
   "TBATS": {
     "family": "classical",
     "description": "TBATS (Trigonometric, Box-Cox, ARMA, Trend, Seasonal) via statsforecast, fit once\n    and rolled forward.",
@@ -934,6 +986,58 @@
       "tuning_effort": "High"
     },
     "forecast_strategy": "Direct"
+  },
+  "XGBoost+exo": {
+    "family": "ml",
+    "description": "Gradient-boosted decision trees (XGBoost) over lag and calendar features.",
+    "uses_exogenous": true,
+    "library": "mlforecast + xgboost",
+    "compute_profile": "CPU only; a lag+calendar feature table is built once, then the regressor fits on it directly \u2014 seconds for the linear/tree models here. The MLP costs far more: it holds out an early-stopping split, and its direct multi-horizon strategy trains one network per horizon step, so its fit scales with the horizon as well as with the history. Its fit is pinned to a single BLAS thread, whose matmuls are too small for multi-threading to do anything but add synchronisation overhead.",
+    "limitations": "Needs enough history to fill its lag windows (shortest lag 1, longest tied to the case's declared seasonal periods). The univariate variant ignores exogenous inputs entirely; the +exo variant sees only the future covariate values supplied at predict time (a perfect-forecast proxy in this benchmark, not a real forecast of those covariates).",
+    "code_snippet": "from mlforecast import MLForecast\nfrom xgboost import XGBRegressor\n\nfcst = MLForecast(\n    models=[XGBRegressor()],                       # XGBoost's own defaults\n    freq=case.freq,\n    lags=[1, 2, 4, 8, 16, 32, *case.seasonalities],\n    date_features=[\"dayofweek\", \"month\", ...],\n)\nfcst.fit(train_df, static_features=[])\n# +exo: train_df also carries the covariate columns; mlforecast picks them up\n#       automatically as dynamic features since they're not in static_features\n\ny_hat = fcst.predict(h=horizon, new_df=new_df)   # new_df: this origin's history so far\n# +exo: fcst.predict(h=horizon, new_df=new_df, X_df=future_exog) -- X_df supplies\n#       each future timestamp's covariate values (a perfect-forecast proxy here,\n#       not a real forecast of those covariates)",
+    "capabilities": {
+      "trend": false,
+      "seasonality": true,
+      "multiple_seasonality": true,
+      "exogenous": true,
+      "gaps": true
+    },
+    "scorecard": {
+      "history_requirements": "High",
+      "interpretability": "Medium",
+      "running_cost": {
+        "level": "Medium",
+        "growth": "linear"
+      },
+      "tuning_effort": "Medium"
+    },
+    "forecast_strategy": "Recursive"
+  },
+  "XGBoost": {
+    "family": "ml",
+    "description": "Gradient-boosted decision trees (XGBoost) over lag and calendar features.",
+    "uses_exogenous": false,
+    "library": "mlforecast + xgboost",
+    "compute_profile": "CPU only; a lag+calendar feature table is built once, then the regressor fits on it directly \u2014 seconds for the linear/tree models here. The MLP costs far more: it holds out an early-stopping split, and its direct multi-horizon strategy trains one network per horizon step, so its fit scales with the horizon as well as with the history. Its fit is pinned to a single BLAS thread, whose matmuls are too small for multi-threading to do anything but add synchronisation overhead.",
+    "limitations": "Needs enough history to fill its lag windows (shortest lag 1, longest tied to the case's declared seasonal periods). The univariate variant ignores exogenous inputs entirely; the +exo variant sees only the future covariate values supplied at predict time (a perfect-forecast proxy in this benchmark, not a real forecast of those covariates).",
+    "code_snippet": "from mlforecast import MLForecast\nfrom xgboost import XGBRegressor\n\nfcst = MLForecast(\n    models=[XGBRegressor()],                       # XGBoost's own defaults\n    freq=case.freq,\n    lags=[1, 2, 4, 8, 16, 32, *case.seasonalities],\n    date_features=[\"dayofweek\", \"month\", ...],\n)\nfcst.fit(train_df, static_features=[])\n# +exo: train_df also carries the covariate columns; mlforecast picks them up\n#       automatically as dynamic features since they're not in static_features\n\ny_hat = fcst.predict(h=horizon, new_df=new_df)   # new_df: this origin's history so far\n# +exo: fcst.predict(h=horizon, new_df=new_df, X_df=future_exog) -- X_df supplies\n#       each future timestamp's covariate values (a perfect-forecast proxy here,\n#       not a real forecast of those covariates)",
+    "capabilities": {
+      "trend": false,
+      "seasonality": true,
+      "multiple_seasonality": true,
+      "exogenous": true,
+      "gaps": true
+    },
+    "scorecard": {
+      "history_requirements": "High",
+      "interpretability": "Medium",
+      "running_cost": {
+        "level": "Medium",
+        "growth": "linear"
+      },
+      "tuning_effort": "Medium"
+    },
+    "forecast_strategy": "Recursive"
   },
   "EnsembleBaselines": {
     "family": "ensemble",
