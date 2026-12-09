@@ -731,12 +731,13 @@ class T0GammaForecaster(Forecaster):
     # This benchmark issues one predict() call for the full horizon; t0 decodes horizons up
     # to 1,024 in one pass.
     forecast_strategy = ForecastStrategy.DIRECT
-    # Provisional: Chronos-2's rating, a model of similar size, set before any t0-gamma
-    # timing exists. Replace it with the measured rating once the pilot run is in.
+    # Measured on CPU: about the same total time as Chronos-2 (10 s vs 9 s of predict per
+    # origin summed over the 12 cases), all of it in prediction, growing linearly with the
+    # context it reads.
     scorecard = Scorecard(
         history_requirements=Level.LOW,
         interpretability=Level.LOW,
-        running_cost=RunningCost(level=Level.MEDIUM, growth=GrowthShape.FLAT),
+        running_cost=RunningCost(level=Level.HIGH, growth=GrowthShape.LINEAR),
         tuning_effort=Level.LOW,
     )
 
