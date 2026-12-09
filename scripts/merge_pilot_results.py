@@ -21,27 +21,20 @@ and its snapshots alike, so a dropped method's forecast lines never outlive its 
 case whose data changed: a newer file's rows for it then stand alone, and a cell missing
 from the newer file shows as missing rather than as an older file's stale score.
 
-The ten partials that make up the published matrix as of 2026-08-31, in precedence order
-(research log entry 101 — `baselines_v5` and `gpu_fm_nf_dl_v5` are retired: they predate the
-seed-median scoring of #107 and every cell they hold is superseded):
+The five partials that make up the published matrix as of 2026-12-08 (research log entry
+114). No cell appears in more than one, so their order does not matter:
 
     uv run python scripts/merge_pilot_results.py \\
-        docs/results/partial/pilot_metrics_first_six.parquet \\
-        docs/results/partial/pilot_metrics_remaining_no_nf.parquet \\
-        docs/results/partial/pilot_metrics_remaining_b.parquet \\
-        docs/results/partial/pilot_metrics_surge_full.parquet \\
-        docs/results/partial/pilot_metrics_nf_all.parquet \\
-        docs/results/partial/pilot_metrics_ensembles_fitonce.parquet \\
-        docs/results/partial/pilot_metrics_exo_new.parquet \\
-        docs/results/partial/pilot_metrics_lookback_v2.parquet \\
-        docs/results/partial/pilot_metrics_wm_full.parquet \\
-        docs/results/partial/pilot_metrics_surge_pin12_a.parquet \\
-        --drop exo_new:TFT+exo --drop lookback_v2:TFT --drop wm_full:TFT,TFT+exo
+        docs/results/partial/pilot_metrics_local_2026_11_26.parquet \\
+        docs/results/partial/pilot_metrics_local_2026_11_27.parquet \\
+        docs/results/partial/pilot_metrics_local_2026_12_04.parquet \\
+        docs/results/partial/pilot_metrics_lightning_2026_11_26.parquet \\
+        docs/results/partial/pilot_metrics_lightning_2026_12_04.parquet
 
-`surge_pin12_a` re-ran nine `surge_cuxhaven` cells after that case's dominant period was
-corrected from 24 to 12 (entry 103). Five cells in `surge_full` still carry the old period —
-`TBATS`, `MLP`, `MLP+exo`, `Theta`, `EnsembleBaselinesTheta` — measured at under 3% MAE from
-the re-run ones, so they are left rather than re-fitted for 13 h.
+`docs/results/partial/` keeps only the partials the published matrix is merged from (entry
+115). `results/pilot_snapshots.parquet` is gitignored, so these files are the only committed
+copy of the published snapshots. When a new merge replaces an input, delete the old file in
+the same change; git history keeps it.
 """
 
 from __future__ import annotations
