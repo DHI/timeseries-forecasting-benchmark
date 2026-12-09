@@ -1,4 +1,76 @@
 ---
+id: 116
+date: "2026-12-09"
+title: "Matrix ties and tooltips compare each cell with the best cell on screen"
+description: |
+  The app's matrix now compares every cell with the best cell on screen, the one shown in bold, for both the tie mark and the hover tooltip. Entry 108 had fixed the reference to the best method with no exogenous inputs on the curated span, so with the extended history or exogenous checkbox on, the tooltip could name a different best than the bold cell. The bootstrap now lists, for every cell, the other cells of its case whose difference interval contains 0, and the browser looks up the on-screen best in that list; the family filter counts too. A tied cell is shown bold at the normal size, replacing the `≈` mark. Ties are common on these test spans: a cell is tied with 21 others on average.
+commits:
+  - d9e2710: "List the cells each score cannot be told apart from"
+  - 390797b: "Compare each matrix cell with the best cell on screen"
+  - 62b2c1b: "Describe bold ties and the on-screen best in the app instructions"
+  - b5a046c: "Re-merge the matrix with per-cell tie lists and re-export the app data"
+---
+id: 115
+date: "2026-12-09"
+title: "Only the partial runs behind the published matrix are kept"
+description: |
+  `docs/results/partial/` now holds only the five partials the published matrix is merged from (entry 114); the other 14 runs, 28 files and about 18 MB, are deleted. `results/pilot_snapshots.parquet` is gitignored, so those five are the only committed copy of the published snapshots, and `merge_pilot_results.py` needs them to rebuild the matrix and its bootstrap intervals. When a later merge replaces an input, the old file is deleted in the same change. Deleted partials, including the ones older entries name, stay recoverable with `git show <sha>:<path>`.
+commits:
+  - c299c9a: "Delete the pilot partials the published matrix no longer uses"
+  - 061a383: "List the current five partials in the merge script docstring"
+---
+id: 114
+date: "2026-12-08"
+title: "The published matrix is rebuilt from five partial runs made after the November data and stopping changes"
+description: |
+  The matrix now comes from five partials only: `local_2026_11_26`, `local_2026_11_27` and `local_2026_12_04` (29 methods each, on a local machine) and `lightning_2026_11_26` and `lightning_2026_12_04` (the 9 neuralforecast methods, on Lightning's L4). Together they fill all 546 cells, 38 methods on 12 cases plus 90 extended-history cells, each at 100 origins; no older partial contributes. `lightning_2026_12_02` is left out because it ran 8 origins, and `lightning_2026_11` because it predates the pass-based patience of entry 110. The local and Lightning snapshots hold the same test targets and reference forecasts for every case and origin. The 17 extended-history cells of `discharge_lowland_denmark` are gone: since the re-curation of entry 107 its record has no history beyond the curated span. `sewerlevel_bellinge` `TimesNet+exo` (MASE 0.81, against 0.58 for `TimesNet`) is the one `+exo` cell much worse than its base and may need a check.
+commits:
+  - e7a2ee0: "Add the local pilot partials for all 12 cases"
+  - f5bc5dc: "Publish the matrix merged from the five late-2026 partials"
+---
+id: 113
+date: "2026-11-26"
+title: "Exact-zero WWTP influent readings are masked as meter dropouts; small negative flows stay"
+description: |
+  `wwtp_influent_n2o_350k` holds 96 hourly influent readings of exactly 0 m3/h, mostly single hours between normal flows of about 2,000 m3/h, which reads as the meter logging 0 while offline. A new per-case `zero_is_missing` flag adds exact zeros to the sensor-fault mask from entry 111, set only on this case. Its 18 small negative readings (down to -288 m3/h against a 2,406 median, at most 6 hours in a row) are kept, as reverse flow during an overflow can produce them; a `valid_min` bound would have masked them too. The curated span is unchanged, with 8 zeros inside it now interpolated; the source paper (arXiv:2407.05959) documents neither, but ships per-signal quality flags that the download does not yet read.
+commits:
+  - ff5e454: "Mask exact-zero readings on cases that declare zero_is_missing"
+  - a82828c: "Treat exact-zero WWTP influent readings as missing, and re-curate"
+---
+id: 112
+date: "2026-11-26"
+title: "Neuralforecast early stopping on extended history uses the full validation split"
+description: |
+  On extended history, neuralforecast holds out the same validation tail from every history segment, and `nf_val_size` used to shrink that tail until even the shortest segment kept a training window. One short segment then set the cut for the whole panel: 441 of 5,623 validation points on `sewerlevel_bellinge` and 104 of 1,744 on `waves_massachusetts`, a likely source of the seed-to-seed spread in TFT and TimesNet extended runs. The cut is now always the full declared validation split, and segments too short to give it up are left out of training (gh #154). This costs 259-7,348 training points on four cases and 11,807 of 42,314 on `waves_oregon`; a looser rule such as keeping 90% of validation changes nothing, since the segments it would save need a cut below 75%. The TFT and TimesNet extended columns (and their +exo variants) on sewer, surge, both wave cases and wwtp need the re-run.
+commits:
+  - 72001cc: "Test that a segmented neuralforecast panel stops on the whole val split"
+  - f35b964: "Stop neuralforecast panels on the whole val split and drop short segments"
+  - dc0e638: "Remove nf_val_size and its floor, which nothing calls now"
+---
+id: 111
+date: "2026-11-25"
+title: "Stuck and out-of-range sensor readings are masked before curation, and the sewer nowcast column is dropped"
+description: |
+  `Case.load` now masks two kinds of target sensor fault to NaN before curation, so the curated span and the extended history treat them as gaps (gh #151). A run of identical readings longer than the case's dominant seasonal period is stuck, since a working sensor moves within a full cycle; readings at or beyond a case's declared `valid_min`/`valid_max` are out of range. Only two cases are affected: `sewerlevel_bellinge` (1,399 readings, including a Dec 2012 - Jan 2013 block saturated at 2.06 m that made up 58% of the extended training split's squared deviation from the mean, and six 0 m dropouts) and `waves_oregon` (595 readings of 0 m wave height in 2015). A 3-day flat run inside the sewer curated span moves its start from 2019-05-15 to 2019-09-17 and its gap cap from 15 to 6; Oregon's curated span is unchanged. The sewer `rain_radar_nowcast` column, a placeholder copy of `rain_gauge`, is dropped (gh #152). Every column on both cases needs the re-run.
+commits:
+  - 860afed: "Drop the sewer rain_radar_nowcast column, a copy of rain_gauge"
+  - f136edb: "Add a mask for stuck and out-of-range sensor readings"
+  - 2388d23: "Mask sensor faults when a case's processed record is loaded"
+  - b9610d1: "Declare valid ranges for sewer level and Oregon wave height, and re-curate"
+---
+id: 110
+date: "2026-11-25"
+title: "Deep-learning patience counts passes over the data, and TFT trains on 256 windows a step"
+description: |
+  Deep-learning early stopping now waits two passes over the training windows without a new best validation loss, never fewer than the old 5 checks of 50 steps (gh #153). The flat 250 steps stopped N-HiTS and PatchTST on the 340k-window `sewerlevel_bellinge` extended history at 0.2-0.7 passes, while validation loss kept falling until 1.3-4.5 passes, leaving the kept weights 2.7-7.6% above that best. With two passes, all six test runs (two methods, three seeds) reached that best, and on the curated span they stop where they did; the neuralforecast models get the same rule without a curve test of their own. TFT now trains on 256 windows a step instead of the library's 1,024, which ran out of the L4's 24 GB on all six daily cases, whose 395-step windows need about 21 MB each in training (gh #109). Every DL column needs the re-run, and extended-history fits take longer: TimesNet on sewer extended goes from about 77 s to 17 min or more per seed.
+commits:
+  - 0643618: "Add a patience rule counted in passes over the training windows"
+  - 82bdfbb: "Stop the torch DL methods after two passes without a new best"
+  - 51be4ad: "Stop the neuralforecast models after two passes without a new best"
+  - ef6bc13: "Train TFT on 256 windows a step so the daily cases fit on the L4"
+  - 335032c: "Show the pass-based patience in the neuralforecast code snippets"
+  - 8d0a4b0: "Add a script that records the DL validation loss curve with early stopping off"
+---
 id: 109
 date: "2026-11-18"
 title: "Every method is fit once on train and val, and every forecast reads all history up to its start"

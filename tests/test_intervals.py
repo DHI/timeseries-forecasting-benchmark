@@ -9,6 +9,7 @@ import pytest
 from tsforecastbench.bench.eval.intervals import (
     block_length,
     case_intervals,
+    cell_name,
     matrix_intervals,
     resample_indices,
 )
@@ -18,7 +19,6 @@ from tsforecastbench.bench.methods.base import Forecaster
 from tsforecastbench.data.registry import get_case
 from tsforecastbench.data.schema import Case
 
-LOWER_IS_BETTER = {m: not m.startswith(("Skill", "NSE", "KGE")) for m in POOLED_METRICS}
 H = 24
 
 
@@ -81,8 +81,6 @@ def _intervals(snaps: pd.DataFrame, n_boot: int = 300) -> pd.DataFrame:
         snaps,
         mase_scale=1.0,
         horizon=pd.Timedelta("24h"),
-        lower_is_better=LOWER_IS_BETTER,
-        reference_methods=set(snaps["method"]),
         n_boot=n_boot,
     )
 
@@ -103,42 +101,49 @@ def test_interval_covers_the_true_mae_about_95_percent_of_the_time(n_origins):
     assert 0.88 <= hits / reps <= 0.99
 
 
-def test_an_equally_good_method_cannot_be_told_apart_from_the_best():
+def _mae_row(res: pd.DataFrame, method: str) -> pd.Series:
+    return res[(res["method"] == method) & (res["metric"] == "MAE")].iloc[0]
+
+
+def test_two_equally_good_methods_are_tied_with_each_other():
     rng = np.random.default_rng(2)
     errors = {"a": _ar1(30 * H, phi=0.9, rng=rng), "b": _ar1(30 * H, phi=0.9, rng=rng)}
 
     res = _intervals(_snapshots(errors, 30))
 
-    mae = res[res["metric"] == "MAE"]
-    other = mae[mae["method"] != mae["best_method"]].iloc[0]
-    assert other["diff_low"] <= 0 <= other["diff_high"]
+    assert list(_mae_row(res, "a")["tied_with"]) == ["b"]
+    assert list(_mae_row(res, "b")["tied_with"]) == ["a"]
 
 
-def test_a_much_worse_method_is_told_apart_from_the_best():
+def test_a_much_worse_method_is_tied_with_neither_side():
     err = _ar1(30 * H, phi=0.9, rng=np.random.default_rng(3))
     res = _intervals(_snapshots({"best": err, "worse": err * 3}, 30))
 
-    worse = res[(res["method"] == "worse") & (res["metric"] == "MAE")].iloc[0]
-    assert worse["diff_low"] > 0
+    assert list(_mae_row(res, "best")["tied_with"]) == []
+    assert list(_mae_row(res, "worse")["tied_with"]) == []
 
 
-def test_best_is_the_highest_score_for_a_skill_metric():
+def test_an_extended_history_cell_is_named_apart_from_its_local_fit():
     err = _ar1(30 * H, phi=0.9, rng=np.random.default_rng(4))
-    res = _intervals(_snapshots({"good": err, "bad": err * 3}, 30), n_boot=50)
+    snaps = _snapshots({"m": err}, 30)
+    extended = snaps.assign(used_extended_history=True)
 
-    skill = res[res["metric"] == "Skill_vs_Persistence"]
-    assert set(skill["best_method"]) == {"good"}
+    res = _intervals(pd.concat([snaps, extended], ignore_index=True), n_boot=50)
+
+    local = res[(res["metric"] == "MAE") & ~res["used_extended_history"]].iloc[0]
+    assert list(local["tied_with"]) == [cell_name("m", True)] == ["m|extended"]
 
 
-def test_no_difference_is_given_against_a_best_forecast_from_other_starts():
+def test_a_cell_forecast_from_other_starts_is_incomparable_not_tied():
     err = _ar1(30 * H, phi=0.9, rng=np.random.default_rng(5))
     snaps = _snapshots({"best": err, "other": err * 3}, 30)
     snaps = snaps[~((snaps["method"] == "other") & (snaps["origin_id"] == 0))]
 
     res = _intervals(snaps, n_boot=50)
 
-    other = res[(res["method"] == "other") & (res["metric"] == "MAE")].iloc[0]
-    assert np.isnan(other["diff_low"])
+    other = _mae_row(res, "other")
+    assert list(other["incomparable_with"]) == ["best"]
+    assert list(other["tied_with"]) == []
     assert np.isfinite(other["ci_low"])
 
 
@@ -178,10 +183,9 @@ def test_matrix_rows_get_intervals_around_their_own_scores():
     methods = [_Offset("Close", 0.0), _Offset("Far", 50.0)]
     results, snaps = run_case_rolling(case, methods, n_origins=12, prefer_synth=True)
 
-    out = matrix_intervals(results, snaps, LOWER_IS_BETTER, n_boot=100)
+    out = matrix_intervals(results, snaps, n_boot=100)
 
     assert len(out) == len(results)
     mae = out[out["metric"] == "MAE"].set_index("method")
     assert (mae["ci_low"] <= mae["value"]).all() and (mae["value"] <= mae["ci_high"]).all()
-    assert set(mae["best_method"]) == {"Close"}
-    assert mae.loc["Far", "diff_low"] > 0
+    assert list(mae.loc["Far", "tied_with"]) == []

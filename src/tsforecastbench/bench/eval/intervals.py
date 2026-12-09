@@ -14,16 +14,16 @@ covered the true value 70-90% of the time where 95% was asked for. The t-quantil
 coverage to 87-96% in the same setups. It still falls short, at about 75%, when the
 errors stay correlated for several horizons and the test span holds few of them.
 
-Every cell of a case is resampled with the same draws. The difference between a cell and
-the case's best method is taken resample by resample, which gives an interval on that
-difference. A cell whose difference interval contains 0 cannot be told apart from the
-best.
+Every cell of a case is resampled with the same draws. The difference between two cells is
+taken resample by resample, which gives an interval on that difference. Two cells whose
+difference interval contains 0 cannot be told apart. Each cell lists every other cell of its
+case it is tied with, so the app can compare any cell with whichever cell is best in the
+current view.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
 
 import numpy as np
 import pandas as pd
@@ -75,28 +75,31 @@ def _interval(point: float, samples: np.ndarray, t_quantile: float) -> tuple[flo
     return point - spread, point + spread
 
 
+def cell_name(method: str, used_extended_history: bool) -> str:
+    """How a cell is named in `tied_with` and `incomparable_with`: the method, plus
+    `|extended` for its extended-history fit."""
+    return f"{method}|extended" if used_extended_history else method
+
+
 def case_intervals(
     snaps: pd.DataFrame,
     mase_scale: float,
     horizon: pd.Timedelta,
-    lower_is_better: Mapping[str, bool],
-    reference_methods: Iterable[str],
     n_boot: int = N_BOOT,
     level: float = LEVEL,
     seed: int = 0,
 ) -> pd.DataFrame:
-    """Interval and difference from the best for every cell of one case.
+    """Interval for every cell of one case, and the cells it cannot be told apart from.
 
-    `snaps` holds one case's snapshots. The best method of each metric is picked from the
-    local fits of `reference_methods` by point score.
+    `snaps` holds one case's snapshots.
 
     Columns: the cell key, `metric`, `value` (the point score), `ci_low`, `ci_high`,
-    `best_method`, `diff_low` and `diff_high` (the cell minus the best). The interval is
-    NaN when the test span holds fewer than 2 blocks. The difference is also NaN for a
-    cell forecast from other starts than the best, since the two cannot be resampled
-    together.
+    `tied_with` and `incomparable_with`. `tied_with` names (see `cell_name`) every other
+    cell whose difference interval from this one contains 0. `incomparable_with` names the
+    cells forecast from other starts than this one, which cannot be resampled together.
+    The interval is NaN, and both lists are empty, when the test span holds fewer than 2
+    blocks.
     """
-    reference_methods = set(reference_methods)
     observed = snaps[snaps["y"].notna()]
     cells = {key: cell for key, cell in observed.groupby(CELL_KEY, sort=True)}
     origin_sets = {key: tuple(sorted(cell["origin_ds"].unique())) for key, cell in cells.items()}
@@ -122,23 +125,25 @@ def case_intervals(
             [_scores([parts[i] for i in row], mase_scale) for row in draws[origins]]
         )
 
+    keys = list(cells)
+    names = {key: cell_name(key[1], key[2]) for key in keys}
     rows = []
     for j, metric in enumerate(POOLED_METRICS):
-        candidates = [
-            k for k in cells if k[1] in reference_methods and not k[2] and np.isfinite(point[k][j])
-        ]
-        best = None
-        if candidates:
-            sign = 1.0 if lower_is_better[metric] else -1.0
-            best = min(candidates, key=lambda k: sign * point[k][j])
-        for key in cells:
+        for key in keys:
             q = t_quantiles[origin_sets[key]]
             low, high = _interval(point[key][j], boot[key][:, j], q)
-            diff_low = diff_high = math.nan
-            if best is not None and origin_sets[key] == origin_sets[best]:
+            tied, incomparable = [], []
+            for other in keys:
+                if other == key:
+                    continue
+                if origin_sets[other] != origin_sets[key]:
+                    incomparable.append(names[other])
+                    continue
                 diff_low, diff_high = _interval(
-                    point[key][j] - point[best][j], boot[key][:, j] - boot[best][:, j], q
+                    point[key][j] - point[other][j], boot[key][:, j] - boot[other][:, j], q
                 )
+                if diff_low <= 0 <= diff_high:
+                    tied.append(names[other])
             rows.append(
                 {
                     **dict(zip(CELL_KEY, key, strict=True)),
@@ -146,32 +151,27 @@ def case_intervals(
                     "value": float(point[key][j]),
                     "ci_low": low,
                     "ci_high": high,
-                    "best_method": best[1] if best is not None else None,
-                    "diff_low": diff_low,
-                    "diff_high": diff_high,
+                    "tied_with": tied,
+                    "incomparable_with": incomparable,
                 }
             )
     return pd.DataFrame(rows)
 
 
-INTERVAL_COLUMNS = ["ci_low", "ci_high", "best_method", "diff_low", "diff_high"]
+INTERVAL_COLUMNS = ["ci_low", "ci_high", "tied_with", "incomparable_with"]
 
 
 def matrix_intervals(
     results: pd.DataFrame,
     snapshots: pd.DataFrame,
-    lower_is_better: Mapping[str, bool],
     n_boot: int = N_BOOT,
 ) -> pd.DataFrame:
     """`results` with `INTERVAL_COLUMNS` added from the bootstrap of each case's snapshots.
 
-    The best method of a case is picked among the local fits of the methods that use no
-    exogenous inputs, which is the matrix's default view. Each case's MASE scale is read
-    off its rows (MAE over MASE) and its horizon from the `horizon` column, so the
-    intervals use the same denominators as the scores. A cell with no snapshots, such as
-    a failed run, keeps NaN intervals.
+    Each case's MASE scale is read off its rows (MAE over MASE) and its horizon from the
+    `horizon` column, so the intervals use the same denominators as the scores. A cell
+    with no snapshots, such as a failed run, keeps NaN intervals and no tie lists.
     """
-    reference = set(results.loc[~results["uses_exogenous"], "method"])
     frames = []
     for case_id, case_snaps in snapshots.groupby("case_id", sort=True):
         rows = results[(results["case_id"] == case_id) & ~results["used_extended_history"]]
@@ -187,13 +187,11 @@ def matrix_intervals(
                 case_snaps,
                 mase_scale=float(ratio.iloc[0]),
                 horizon=horizon,
-                lower_is_better=lower_is_better,
-                reference_methods=reference,
                 n_boot=n_boot,
             )
         )
     if not frames:
-        return results.assign(**{c: np.nan for c in INTERVAL_COLUMNS})
+        return results.assign(ci_low=np.nan, ci_high=np.nan, tied_with=None, incomparable_with=None)
     intervals = pd.concat(frames, ignore_index=True)
     key = [*CELL_KEY, "metric"]
     merged = results.merge(intervals[[*key, *INTERVAL_COLUMNS]], on=key, how="left")

@@ -6,6 +6,21 @@ entry and its commits. See `schema.md` for the format both files follow.
 
 <!-- Add new entries below this line, newest first, matching details.md. -->
 
+### 2026-12-09
+- 116 — Matrix ties and tooltips compare each cell with the best cell on screen
+- 115 — Only the partial runs behind the published matrix are kept
+
+### 2026-12-08
+- 114 — The published matrix is rebuilt from five partial runs made after the November data and stopping changes
+
+### 2026-11-26
+- 113 — Exact-zero WWTP influent readings are masked as meter dropouts; small negative flows stay
+- 112 — Neuralforecast early stopping on extended history uses the full validation split
+
+### 2026-11-25
+- 111 — Stuck and out-of-range sensor readings are masked before curation, and the sewer nowcast column is dropped
+- 110 — Deep-learning patience counts passes over the data, and TFT trains on 256 windows a step
+
 ### 2026-11-18
 - 109 — Every method is fit once on train and val, and every forecast reads all history up to its start
 - 108 — Matrix scores get block-bootstrap intervals and a tie mark against the best method
