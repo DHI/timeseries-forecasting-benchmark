@@ -341,6 +341,19 @@
 <script type="application/json" id="graph-data">{
   "nodes": [
     {
+      "id": "2026-12-09-ties-against-on-screen-best",
+      "date": "2026-12-09",
+      "title": "Matrix ties and tooltips compare each cell with the best cell on screen",
+      "category": "app-tooling",
+      "summary": "Bold and the tie/tooltip now share one best: the best cell in the current view. Tied cells are bold at normal size instead of marked with ≈.",
+      "detail": "The app's matrix now compares every cell with the best cell on screen, the one shown in bold, for both the tie mark and the hover tooltip. Entry 108 had fixed the reference to the best method with no exogenous inputs on the curated span, so with the extended history or exogenous checkbox on, the tooltip could name a different best than the bold cell. The bootstrap now lists, for every cell, the other cells of its case whose difference interval contains 0, and the browser looks up the on-screen best in that list; the family filter counts too. A tied cell is shown bold at the normal size, replacing the `≈` mark. Ties are common on these test spans: a cell is tied with 21 others on average.",
+      "tags": [
+        "intervals",
+        "app",
+        "results-matrix"
+      ]
+    },
+    {
       "id": "2026-12-09-keep-only-published-partials",
       "date": "2026-12-09",
       "title": "Only the partial runs behind the published matrix are kept",
@@ -1937,6 +1950,11 @@
     }
   ],
   "edges": [
+    {
+      "source": "2026-12-09-ties-against-on-screen-best",
+      "target": "2026-11-18-bootstrap-intervals",
+      "type": "follows-from"
+    },
     {
       "source": "2026-12-09-keep-only-published-partials",
       "target": "2026-12-08-matrix-rebuilt-five-partials",

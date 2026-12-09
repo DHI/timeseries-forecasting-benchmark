@@ -1,4 +1,15 @@
 ---
+id: 116
+date: "2026-12-09"
+title: "Matrix ties and tooltips compare each cell with the best cell on screen"
+description: |
+  The app's matrix now compares every cell with the best cell on screen, the one shown in bold, for both the tie mark and the hover tooltip. Entry 108 had fixed the reference to the best method with no exogenous inputs on the curated span, so with the extended history or exogenous checkbox on, the tooltip could name a different best than the bold cell. The bootstrap now lists, for every cell, the other cells of its case whose difference interval contains 0, and the browser looks up the on-screen best in that list; the family filter counts too. A tied cell is shown bold at the normal size, replacing the `≈` mark. Ties are common on these test spans: a cell is tied with 21 others on average.
+commits:
+  - d9e2710: "List the cells each score cannot be told apart from"
+  - 390797b: "Compare each matrix cell with the best cell on screen"
+  - 62b2c1b: "Describe bold ties and the on-screen best in the app instructions"
+  - b5a046c: "Re-merge the matrix with per-cell tie lists and re-export the app data"
+---
 id: 115
 date: "2026-12-09"
 title: "Only the partial runs behind the published matrix are kept"
