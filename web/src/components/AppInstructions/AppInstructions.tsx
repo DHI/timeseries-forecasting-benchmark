@@ -44,13 +44,13 @@ export function AppInstructions({ maxWidth }: { maxWidth?: number }) {
           can&apos;t compare methods across different cases.
         </li>
       </ul>
-      <h3>Bold cells, &quot;≈&quot; and intervals</h3>
+      <h3>Bold cells and intervals</h3>
       <p>
-        The bold cell is the best visible score in its row. A cell marked &quot;≈&quot; cannot be
-        told apart from the case&apos;s best method: the 95% interval on the difference between the
-        two contains 0. The best method is picked among the methods that use no exogenous inputs,
-        scored on the curated span, so it stays the same whichever checkboxes are on. Hovering a
-        cell shows its 95% interval and how it compares with that best method.
+        The largest bold number in a row is the best score on screen. The other bold numbers cannot
+        be told apart from it: the 95% interval on the difference between the two contains 0. The
+        best follows what is on screen, so the extended history and exogenous checkboxes and the
+        family filter can change it. Hovering a cell shows its 95% interval and how it compares with
+        that best cell.
       </p>
       <p>
         Intervals come from a block bootstrap over the forecast origins: runs of neighbouring
