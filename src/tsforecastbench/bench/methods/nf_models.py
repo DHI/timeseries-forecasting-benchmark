@@ -112,7 +112,9 @@ class _NFBase(Forecaster):
         "available on Linux with Python <3.13 (the `nf` extra), since neuralforecast "
         "depends on `ray`."
     )
-    limitations = (
+    # The two parts are kept apart so ITransformerForecaster, which has no +exo variant,
+    # can reuse the second without the first.
+    exo_limitations = (
         "The univariate variant ignores exogenous inputs. The +exo variant feeds the case's "
         "covariates through neuralforecast's `futr_exog_list`, which hands the model those "
         "columns over the lookback window as well as the horizon -- so unlike this "
@@ -120,17 +122,21 @@ class _NFBase(Forecaster):
         "predicted, these two also see its recent history. The library offers no "
         "horizon-only mode, so that is a property of the covariate mechanism rather than a "
         "choice; the three foundation-model +exo columns deviate the same way for the same "
-        "reason. Trains a fresh model per case with no hyperparameter tuning, using the same "
+        "reason."
+    )
+    training_limitations = (
+        "Trains a fresh model per case with no hyperparameter tuning, using the same "
         "architecture defaults regardless of the series' scale or frequency. On an "
         "extended-history fit, where the record is a panel of gap-separated segments, "
         "neuralforecast can only hold out an equal-length tail from every segment, so a "
         "segment too short to give up the case's full validation split and still train is "
         "left out of the fit."
     )
+    limitations = f"{exo_limitations} {training_limitations}"
     # Shared by all three: window models that learn trend and several interacting periods
     # from the lookback. `exogenous` describes the architecture rather than a given column:
-    # neuralforecast takes future covariates for these, and `use_exogenous` is all the +exo
-    # variant switches.
+    # neuralforecast takes future covariates for N-HiTS, PatchTST, TFT and TimesNet, and
+    # `use_exogenous` is all their +exo variants switch. iTransformer overrides it.
     capabilities = Capabilities(
         trend=True, seasonality=True, multiple_seasonality=True, exogenous=True
     )
@@ -437,12 +443,16 @@ class ITransformerForecaster(_NFBase):
     # extra segments of an extended-history fit -- keep it on the local span only.
     pools_segments = False
     extra_kwargs: ClassVar[dict] = {"n_series": 1}
+    # neuralforecast's iTransformer takes no exogenous inputs (EXOGENOUS_FUTR, _HIST and
+    # _STAT are all False): its variates are all forecast targets, so it has no covariate
+    # pathway and no +exo column.
+    capabilities = _NFBase.capabilities.model_copy(update={"exogenous": False})
     limitations = (
-        _NFBase.limitations
+        _NFBase.training_limitations
         + " Architecturally multivariate but fixed to a single series here (n_series=1), "
         "so unlike its siblings it can't pool the extra segments of an extended-history "
-        "fit -- and that same pin leaves it without a covariate slot, which is why it is "
-        "the one architecture in this module with no +exo column."
+        "fit. neuralforecast's iTransformer accepts no exogenous inputs, so it is the one "
+        "architecture in this module with no +exo column."
     )
     # Same one-call, full-horizon-at-once prediction as its siblings — see TFTForecaster.
     forecast_strategy = ForecastStrategy.DIRECT
