@@ -161,7 +161,7 @@ def main() -> int:
         "--with-fm",
         action="store_true",
         help="Add the zero-shot foundation models (Chronos-Bolt, Chronos-2, TimesFM-2.5, "
-        "Moirai-2.0; all installed via the 'fm' extra).",
+        "Moirai-2.0, T0-gamma; all installed via the 'fm' extra).",
     )
     p.add_argument(
         "--with-dl",
@@ -251,6 +251,8 @@ def main() -> int:
             ChronosForecaster,
             Moirai2ExoForecaster,
             Moirai2Forecaster,
+            T0GammaExoForecaster,
+            T0GammaForecaster,
             TimesFMExoForecaster,
             TimesFMForecaster,
         )
@@ -260,9 +262,11 @@ def main() -> int:
             Chronos2Forecaster(),
             TimesFMForecaster(),
             Moirai2Forecaster(),
+            T0GammaForecaster(),
             Chronos2ExoForecaster(),
             TimesFMExoForecaster(),
             Moirai2ExoForecaster(),
+            T0GammaExoForecaster(),
         ]
     if not methods:
         print("No methods selected -- --skip-baseline needs at least one --with-* flag too.")

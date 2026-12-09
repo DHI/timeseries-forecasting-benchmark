@@ -21,6 +21,8 @@ from tsforecastbench.bench.methods.fm import (
     ChronosForecaster,
     Moirai2ExoForecaster,
     Moirai2Forecaster,
+    T0GammaExoForecaster,
+    T0GammaForecaster,
     TimesFMExoForecaster,
     TimesFMForecaster,
 )
@@ -87,6 +89,8 @@ __all__ = [
     "PatchTSTForecaster",
     "Persistence",
     "SeasonalNaive",
+    "T0GammaExoForecaster",
+    "T0GammaForecaster",
     "TBATSForecaster",
     "TFTExoForecaster",
     "TFTForecaster",

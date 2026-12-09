@@ -8,7 +8,7 @@ Each model's dependency is optional and imported lazily, so the rest of the benc
 runs without any of them; a method whose library is absent is skipped (status=error) by
 the eval loop rather than breaking the run. Pretrained weights are loaded once and cached
 across every case and origin. Each wrapper conditions only on the target's recent history
-by default. Chronos-2, TimesFM-2.5 and Moirai-2.0 also ship a `+exo` variant
+by default. Chronos-2, TimesFM-2.5, Moirai-2.0 and t0-gamma also ship a `+exo` variant
 (`use_exogenous=True`) that additionally feeds the case's declared covariates to the
 model's native covariate mechanism, mirroring the windowed-ML `+exo` pair in `ml.py` —
 future covariate values are a perfect-forecast proxy supplied by the eval loop, not a real
@@ -18,10 +18,11 @@ univariate-only.
   - Chronos-Bolt / Chronos-2 (Amazon) — `chronos-forecasting`.
   - TimesFM 2.5 (Google) — `timesfm`.
   - Moirai-2.0 (Salesforce) — `uni2ts`.
+  - t0-gamma (The Forecasting Company) — `tfc-t0`.
 
-All three libraries install together via the single `fm` extra (`uv sync --extra fm`); see
-`pyproject.toml` for why that extra caps the project at Python < 3.13. All four models are
-CPU-capable; the larger three are slow on CPU, so pair them with a small `--origins` when
+All four libraries install together via the single `fm` extra (`uv sync --extra fm`); see
+`pyproject.toml` for why that extra caps the project at Python < 3.13. All five models are
+CPU-capable; all but Chronos-Bolt are slow on CPU, so pair them with a small `--origins` when
 running without a GPU.
 """
 
@@ -91,6 +92,23 @@ def _load_chronos2_pipeline(model_name: str):
             torch_dtype=torch.float32,
         )
     return _PIPELINE_CACHE[model_name]
+
+
+_T0_CACHE: dict = {}
+
+# t0-gamma's checkpoint records no context limit and tfc-t0 sets none: its position
+# encodings are computed on the fly, so any length runs. 8,192 is the context its authors
+# feed it in their own GIFT-Eval notebooks, the only published figure, and the same cap
+# Chronos-2 carries.
+T0_CONTEXT_LENGTH = 8192
+
+
+def _load_t0(model_name: str):
+    if model_name not in _T0_CACHE:
+        from t0 import T0Forecaster
+
+        _T0_CACHE[model_name] = T0Forecaster.from_pretrained(model_name).to("cpu").eval()
+    return _T0_CACHE[model_name]
 
 
 _TIMESFM_MODEL_CACHE: dict = {}
@@ -662,6 +680,118 @@ class Moirai2Forecaster(Forecaster):
         return pd.DataFrame({"ds": future, "y_hat": y_hat})
 
 
+class T0GammaForecaster(Forecaster):
+    """Zero-shot t0-gamma point forecast (predictive median).
+
+    The Forecasting Company's 256M-parameter foundation model, whose attention alternates
+    between the time axis and the series axis. Univariate by default — conditions on the
+    target's recent context only. Requires the optional `tfc-t0` dependency (the `fm`
+    extra); skipped (status=error) by the eval loop if it is not installed.
+    """
+
+    name = "T0-gamma"
+    family = "fm"
+    is_probabilistic = True
+    library = "tfc-t0 (The Forecasting Company t0-gamma) + torch"
+    compute_profile = (
+        "CPU-capable (256M params); zero-shot, so there's no per-case training — one "
+        "forward pass per prediction. The pretrained model is loaded once and cached "
+        "across every case and origin."
+    )
+    limitations = (
+        "Zero-shot: never learns anything case-specific, only what it picked up from "
+        "pretraining on other series. "
+        "Univariate by default — the +exo variant feeds the case's declared covariates "
+        "to `predict` as `future_covariates` over the context and horizon, using a "
+        "perfect-forecast proxy (not a real forecast of those covariates) for the future "
+        "values. "
+        f"Conditions on the case's pre-test history, capped at {T0_CONTEXT_LENGTH} points: "
+        "the checkpoint publishes no trained context length, and this is the one its "
+        "authors use in their own evaluation. Runs on `predict`'s defaults, so the four "
+        "optional inference adjustments the authors recommend (symmetric averaging, "
+        "clipping at zero, snapping to integers, trimming leading gaps) are off."
+    )
+    code_snippet = (
+        "from t0 import T0Forecaster\n\n"
+        'model = T0Forecaster.from_pretrained("theforecastingcompany/t0-gamma").eval()\n'
+        "out = model.predict(\n"
+        "    context[None, :],                # [1, T]: last 8192 observed values\n"
+        "    horizon=horizon,\n"
+        "    quantile_levels=[0.1, 0.5, 0.9],\n"
+        "    # +exo: future_covariates=covs,  # [1, F, T + horizon]\n"
+        "    #       drop_constant_covariates=False,\n"
+        ")\n"
+        "y_hat = out.median[0]"
+    )
+
+    # Supports covariates natively; the +exo variant switches them on.
+    capabilities = Capabilities(
+        trend=True, seasonality=True, multiple_seasonality=True, exogenous=True
+    )
+    # This benchmark issues one predict() call for the full horizon; t0 decodes horizons up
+    # to 1,024 in one pass.
+    forecast_strategy = ForecastStrategy.DIRECT
+    # Provisional: Chronos-2's rating, a model of similar size, set before any t0-gamma
+    # timing exists. Replace it with the measured rating once the pilot run is in.
+    scorecard = Scorecard(
+        history_requirements=Level.LOW,
+        interpretability=Level.LOW,
+        running_cost=RunningCost(level=Level.MEDIUM, growth=GrowthShape.FLAT),
+        tuning_effort=Level.LOW,
+    )
+
+    use_exogenous: bool = False
+
+    def __init__(self, model_name: str = "theforecastingcompany/t0-gamma"):
+        self.model_name = model_name
+        self.uses_exogenous = self.use_exogenous
+
+    def fit(self, case: Case, train: pd.DataFrame, val: pd.DataFrame) -> None:
+        # Zero-shot; see ChronosForecaster.fit.
+        pass
+
+    def predict(
+        self,
+        case: Case,
+        history: pd.DataFrame,
+        horizon: int,
+        future_exog: pd.DataFrame | None = None,
+    ) -> pd.DataFrame:
+        import torch
+
+        model = _load_t0(self.model_name)
+        ctx_len = min(len(history), T0_CONTEXT_LENGTH)
+        y = pd.to_numeric(history["y"], errors="coerce").ffill().bfill().to_numpy(dtype=float)
+        context = torch.tensor(y[-ctx_len:], dtype=torch.float32)[None, :]
+        exo = [c for c in _exo_cols(case) if c in history.columns] if self.use_exogenous else []
+        kwargs = {}
+        if exo:
+            covs = np.stack(
+                [
+                    np.concatenate(
+                        [
+                            pd.to_numeric(history[c], errors="coerce")
+                            .ffill()
+                            .bfill()
+                            .to_numpy(dtype=float)[-ctx_len:],
+                            _future_covariate(c, history[c], horizon, future_exog),
+                        ]
+                    )
+                    for c in exo
+                ]
+            )
+            kwargs["future_covariates"] = torch.tensor(covs, dtype=torch.float32)[None, :, :]
+            # By default t0 ignores a covariate that is constant over the context, which
+            # would quietly turn +exo into the univariate column for those forecasts (e.g.
+            # rainfall through a dry spell).
+            kwargs["drop_constant_covariates"] = False
+        with torch.no_grad():
+            out = model.predict(context, horizon=horizon, quantile_levels=[0.1, 0.5, 0.9], **kwargs)
+        y_hat = out.median[0].cpu().numpy().astype(np.float64)[:horizon]
+        future = self._future_index(case, history["ds"].max(), horizon)
+        return pd.DataFrame({"ds": future, "y_hat": y_hat})
+
+
 class Chronos2ExoForecaster(Chronos2Forecaster):
     name = "Chronos-2+exo"
     use_exogenous = True
@@ -674,4 +804,9 @@ class TimesFMExoForecaster(TimesFMForecaster):
 
 class Moirai2ExoForecaster(Moirai2Forecaster):
     name = "Moirai-2.0+exo"
+    use_exogenous = True
+
+
+class T0GammaExoForecaster(T0GammaForecaster):
+    name = "T0-gamma+exo"
     use_exogenous = True

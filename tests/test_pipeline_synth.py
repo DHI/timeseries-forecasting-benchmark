@@ -384,6 +384,8 @@ def test_methods_package_imports_without_fm_deps():
     assert hasattr(m, "TimesFMExoForecaster")
     assert hasattr(m, "Moirai2Forecaster")
     assert hasattr(m, "Moirai2ExoForecaster")
+    assert hasattr(m, "T0GammaForecaster")
+    assert hasattr(m, "T0GammaExoForecaster")
 
 
 def test_chronos_runs_if_installed():
@@ -577,3 +579,51 @@ def test_leadtime_plot_renders(tmp_path):
     )
     plot_leadtime_curve(curve, out_path=tmp_path / "c.png")
     assert (tmp_path / "c.png").exists()
+
+
+def test_t0_gamma_runs_if_installed():
+    pytest.importorskip("t0")
+    from tsforecastbench.bench.methods import T0GammaForecaster
+
+    res = run_case(get_case("waves_oregon"), [T0GammaForecaster()], prefer_synth=True)
+    assert (res["status"] == "ok").all(), res[res["status"] != "ok"]["status"].tolist()
+
+
+def test_t0_gamma_exo_runs_if_installed():
+    """+exo variant feeds waves_oregon's declared covariates in as future_covariates."""
+    pytest.importorskip("t0")
+    from tsforecastbench.bench.methods import T0GammaExoForecaster
+
+    res = run_case(get_case("waves_oregon"), [T0GammaExoForecaster()], prefer_synth=True)
+    assert (res["status"] == "ok").all(), res[res["status"] != "ok"]["status"].tolist()
+    assert res["uses_exogenous"].all()
+
+
+def test_t0_gamma_exo_on_univariate_case():
+    """+exo variant reduces to univariate (no crash) on a case with no covariates."""
+    pytest.importorskip("t0")
+    from tsforecastbench.bench.methods import T0GammaExoForecaster
+
+    res = run_case(get_case("demand_ltown"), [T0GammaExoForecaster()], prefer_synth=True)
+    assert (res["status"] == "ok").all(), res[res["status"] != "ok"]["status"].tolist()
+
+
+def test_t0_gamma_exo_uses_the_covariates():
+    """The covariates must reach the model: on a case that declares them, +exo and the
+    univariate column must forecast differently even when every covariate is constant over
+    the context, which t0 would drop by default."""
+    pytest.importorskip("t0")
+    from tsforecastbench.bench.methods import T0GammaExoForecaster, T0GammaForecaster
+
+    case = get_case("waves_oregon")
+    train = case.split_frame(case.synth())["train"].copy()
+    covariates = list(dict.fromkeys([*case.exogenous, *case.exogenous_known_future]))
+    train[covariates] = 1.0
+    future = pd.DataFrame({c: np.linspace(0.0, 50.0, 12) for c in covariates})
+
+    def forecast(cls) -> np.ndarray:
+        m = cls()
+        m.fit(case, train, NO_VAL)
+        return m.predict(case, train, 12, future_exog=future)["y_hat"].to_numpy()
+
+    assert not np.allclose(forecast(T0GammaForecaster), forecast(T0GammaExoForecaster))
