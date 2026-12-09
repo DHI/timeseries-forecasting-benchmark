@@ -49,8 +49,7 @@ export function AppInstructions({ maxWidth }: { maxWidth?: number }) {
         The largest bold number in a row is the best score on screen. The other bold numbers cannot
         be told apart from it: the 95% interval on the difference between the two contains 0. The
         best follows what is on screen, so the extended history and exogenous checkboxes and the
-        family filter can change it. Hovering a cell shows its 95% interval and how it compares with
-        that best cell.
+        family filter can change it. Hovering a cell shows its 95% interval.
       </p>
       <p>
         Intervals come from a block bootstrap over the forecast origins: runs of neighbouring
